@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.inputmethod.InputConnection;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.PopupMenu;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -61,18 +62,22 @@ public class KasunKeyboardService extends InputMethodService {
         keyboard.setBackgroundColor(Color.rgb(8,8,8));
 
         LinearLayout modes = new LinearLayout(this);
-        modes.setGravity(Gravity.CENTER);
-        String[] names = {"EN", "සිං", "සිංලිෂ්", "123"};
-        for (int i = 0; i < names.length; i++) {
-            final int selected = i;
-            Button b = makeButton(names[i], i == mode);
-            modes.addView(b, new LinearLayout.LayoutParams(0, dp(36), 1f));
-            b.setOnClickListener(v -> {
+        modes.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        Button lang = makeButton("🌐 " + new String[]{"EN","සිං","සිංලිෂ්","123"}[mode] + " ▾", true);
+        modes.addView(lang, new LinearLayout.LayoutParams(dp(125), dp(38)));
+        lang.setOnClickListener(v -> {
+            PopupMenu menu = new PopupMenu(this, lang);
+            String[] labels = {"🇬🇧 English", "🇱🇰 සිංහල", "🔤 සිංලිෂ්", "🔢 Numbers"};
+            for (int i = 0; i < labels.length; i++) menu.getMenu().add(0, i, i, labels[i]);
+            menu.setOnMenuItemClickListener(item -> {
                 finishPhonetic();
-                mode = selected;
+                mode = item.getItemId();
+                shifted = false;
                 buildKeyboard();
+                return true;
             });
-        }
+            menu.show();
+        });
         keyboard.addView(modes);
 
         String[][] rows = mode == 0 ? english :
@@ -85,7 +90,7 @@ public class KasunKeyboardService extends InputMethodService {
             line.setOrientation(LinearLayout.HORIZONTAL);
 
             for (String key : row) {
-                if (mode == 2 && shifted && key.matches("[a-z]")) key = key.toUpperCase();
+                if ((mode == 0 || mode == 2) && shifted && key.matches("[a-z]")) key = key.toUpperCase();
                 final String pressedKey = key;
                 Button b = makeButton(key.equals("SPACE") ? "KASSABORD" : key, false);
                 LinearLayout.LayoutParams p =
@@ -129,7 +134,7 @@ public class KasunKeyboardService extends InputMethodService {
 
     private void pressKey(String key) {
         InputConnection ic = getCurrentInputConnection();
-        if (ic == null) return;
+
 
         if (key.equals("ABC")) {
             finishPhonetic();
@@ -145,6 +150,8 @@ public class KasunKeyboardService extends InputMethodService {
             return;
         }
 
+        if (key.equals("⇧")) { shifted = !shifted; buildKeyboard(); return; }
+        if (ic == null) return;
         if (key.equals("SPACE")) {
             if (mode == 2 && !phoneticBuffer.isEmpty()) {
                 ic.commitText(convertWord(phoneticBuffer) + " ", 1);
@@ -172,7 +179,6 @@ public class KasunKeyboardService extends InputMethodService {
             return;
         }
 
-        if (key.equals("⇧")) { shifted = !shifted; buildKeyboard(); return; }
 
         if (mode == 2 && key.matches("[a-zA-Z]")) {
             phoneticBuffer += key;
@@ -186,5 +192,9 @@ public class KasunKeyboardService extends InputMethodService {
         }
 
         ic.commitText(key, 1);
+        if (mode == 0 && shifted && key.matches("[A-Z]")) {
+            shifted = false;
+            buildKeyboard();
+        }
     }
 }
