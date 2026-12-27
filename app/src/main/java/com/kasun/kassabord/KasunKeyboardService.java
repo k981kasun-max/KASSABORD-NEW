@@ -10,15 +10,13 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
-import java.util.HashMap;
-import java.util.Map;
 
 public class KasunKeyboardService extends InputMethodService {
 
     private LinearLayout keyboard;
     private int mode = 0;
+    private boolean shifted = false;
     private String phoneticBuffer = "";
-    private final Map<String,String> words = new HashMap<>();
 
     private final String[][] english = {
         {"q","w","e","r","t","y","u","i","o","p"},
@@ -43,40 +41,21 @@ public class KasunKeyboardService extends InputMethodService {
 
     @Override
     public View onCreateInputView() {
-        loadWords();
         buildKeyboard();
         return keyboard;
     }
 
-    private void loadWords() {
-        words.put("amma", "අම්මා");
-        words.put("thaththa", "තාත්තා");
-        words.put("appa", "අප්පා");
-        words.put("mama", "මම");
-        words.put("api", "අපි");
-        words.put("oya", "ඔයා");
-        words.put("oyata", "ඔයාට");
-        words.put("mata", "මට");
-        words.put("hari", "හරි");
-        words.put("kohomada", "කොහොමද");
-        words.put("lassanai", "ලස්සනයි");
-        words.put("gedara", "ගෙදර");
-        words.put("yanawa", "යනවා");
-        words.put("enawa", "එනවා");
-        words.put("karanna", "කරන්න");
-        words.put("puluwan", "පුළුවන්");
-        words.put("ayubowan", "ආයුබෝවන්");
-        words.put("istuthi", "ස්තුතියි");
-        words.put("suba", "සුබ");
-        words.put("priyankara", "ප්‍රියංකර");
-    }
 
     private int dp(int value) {
         return (int)(value * getResources().getDisplayMetrics().density);
     }
 
     private void buildKeyboard() {
-        keyboard = new LinearLayout(this);
+        if (keyboard == null) {
+            keyboard = new LinearLayout(this);
+        } else {
+            keyboard.removeAllViews();
+        }
         keyboard.setOrientation(LinearLayout.VERTICAL);
         keyboard.setPadding(dp(4), dp(5), dp(4), dp(5));
         keyboard.setBackgroundColor(Color.rgb(8,8,8));
@@ -106,12 +85,14 @@ public class KasunKeyboardService extends InputMethodService {
             line.setOrientation(LinearLayout.HORIZONTAL);
 
             for (String key : row) {
+                if (mode == 2 && shifted && key.matches("[a-z]")) key = key.toUpperCase();
+                final String pressedKey = key;
                 Button b = makeButton(key.equals("SPACE") ? "KASSABORD" : key, false);
                 LinearLayout.LayoutParams p =
                     new LinearLayout.LayoutParams(0, dp(47), 1f);
                 p.setMargins(dp(2), dp(3), dp(2), dp(3));
                 line.addView(b, p);
-                b.setOnClickListener(v -> pressKey(key));
+                b.setOnClickListener(v -> pressKey(pressedKey));
             }
             keyboard.addView(line);
         }
@@ -143,8 +124,7 @@ public class KasunKeyboardService extends InputMethodService {
     }
 
     private String convertWord(String word) {
-        String result = words.get(word.toLowerCase());
-        return result != null ? result : word;
+        return SinglishConverter.convert(word);
     }
 
     private void pressKey(String key) {
@@ -192,11 +172,12 @@ public class KasunKeyboardService extends InputMethodService {
             return;
         }
 
-        if (key.equals("⇧")) return;
+        if (key.equals("⇧")) { shifted = !shifted; buildKeyboard(); return; }
 
         if (mode == 2 && key.matches("[a-zA-Z]")) {
-            phoneticBuffer += key.toLowerCase();
+            phoneticBuffer += key;
             ic.setComposingText(convertWord(phoneticBuffer), 1);
+            if (shifted) { shifted = false; buildKeyboard(); }
             return;
         }
 
